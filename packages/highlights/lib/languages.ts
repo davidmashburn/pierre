@@ -349,6 +349,7 @@ const languages = {
   yml: 151,
   zig: 152,
   zon: 152,
+  mojo: 153,
 } as const;
 
 /** A language name or alias supported by a built-in lexer. */

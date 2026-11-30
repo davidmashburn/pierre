@@ -298,7 +298,8 @@
     (language "wolfram" $hlWolfram "mathematica" "wl")
     (language "xml" $hlXml "svg" "xsd" "xsl" "xslt")
     (language "yaml" $hlYaml "yml")
-    (language "zig" $hlZig "zon"))
+    (language "zig" $hlZig "zon")
+    (language "mojo" $hlMojo))
 
   ;; plain text: one unstyled token covering the whole input
   (func $hlPlain
@@ -458,7 +459,8 @@
     ;; an open start-tag (kinds 9-13) or embedded region
     (if (global.get $streamRegionKind)
       (then (return (call $streamResumeAnyRegion))))
-    (if (i32.eq (local.get $lang) (enum.get $Language.python))
+    (if (i32.or (i32.eq (local.get $lang) (enum.get $Language.python))
+                (i32.eq (local.get $lang) (enum.get $Language.mojo)))
       (then (return (call $pyStreamResume))))
     (if (i32.eq (local.get $lang) (enum.get $Language.php))
       (then (return (call $phpStreamResume))))

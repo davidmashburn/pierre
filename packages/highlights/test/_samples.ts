@@ -5866,6 +5866,26 @@ export const samples: Record<string, LangSample> = {
       'function.definition',
     ],
   },
+  mojo: {
+    code: lines(
+      '# A mutable value',
+      'struct Counter:',
+      '    var value: Int',
+      '    fn inc(mut self):',
+      '        """Advance the',
+      '        counter."""',
+      '        self.value += 1'
+    ),
+    kinds: [
+      'comment',
+      'keyword.declaration',
+      'type.class',
+      'function.definition',
+      'keyword',
+      'string',
+      'number',
+    ],
+  },
   python: {
     code: lines(
       '"""Module docstring',
@@ -7042,6 +7062,7 @@ export const samples: Record<string, LangSample> = {
 
 /** Short documents with multiline constructs and Unicode for tokenizer tests. */
 export const tokenizerSamples: [Lang, string][] = [
+  ['mojo', samples.mojo.code],
   ['abap', samples.abap.code],
   ['ada', samples.ada.code],
   ['apache', samples.apache.code],

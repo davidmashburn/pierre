@@ -300,7 +300,18 @@
   (func $pyIsOp (param $c i32) (result i32)
     (byteset.get "!%&*+-/<=>@^|~" (local.get $c)))
 
-  (func $hlPython
+  (keyword-table $mojoWords $mem.mojoWords $mem.laterWordsFree
+    (group $Token.keyword.declaration+256 "fn")
+    (group $Token.keyword.declaration+512 "struct" "trait")
+    (group $Token.keyword.declaration "alias" "comptime" "var" "let" "imm")
+    (group $Token.keyword+1024 "borrowed" "deinit" "inout" "mut" "out" "owned" "read" "ref")
+    (group $Token.keyword "capturing" "constrained" "escaping" "raises" "where")
+    (group $Token.type.builtin "Bool" "DType" "Float16" "Float32" "Float64" "Int" "SIMD" "String" "UInt"))
+
+  (func $hlPython (call $hlPythonDialect (i32.const 0)))
+  (func $hlMojo (call $hlPythonDialect (i32.const 1)))
+
+  (func $hlPythonDialect (param $mojo i32)
     (local $afterDecl i32) ;; 1 = def, 2 = class
     (local $afterDot i32)
     (local $annotName i32) ;; the previous token can take a `: type` annotation
@@ -470,7 +481,12 @@
             ;; `obj.print` are attribute accesses
             (if (local.get $afterDot)
               (then (local.set $g (i32.const 0)))
-              (else (local.set $g (call $pyWordHl (local.get $lhs) (global.get $ptr)))))
+              (else
+                (local.set $g (i32.const -1))
+                (if (local.get $mojo)
+                  (then (local.set $g (keyword-table.value $mojoWords (local.get $lhs) (global.get $ptr)))))
+                (if (i32.eq (local.get $g) (i32.const -1))
+                  (then (local.set $g (call $pyWordHl (local.get $lhs) (global.get $ptr)))))))
             (local.set $hl (i32.and (local.get $g) (i32.const 255)))
             (if (i32.eq (local.get $hl) (enum.get $Token.none))
               (then
@@ -558,11 +574,11 @@
                   (i64.and (i64.load (local.get $lhs)) (i64.const 0x0000ffffffffffff))
                   (i64.const "lambda")))
               (then (local.set $brackDepth (i32.or (local.get $brackDepth) (i32.const 1)))))
-            (local.set $afterDecl (i32.shr_u (local.get $g) (i32.const 8)))
+            (local.set $afterDecl (i32.and (i32.shr_u (local.get $g) (i32.const 8)) (i32.const 3)))
             (local.set $afterDot (i32.const 0))
             (local.set $typeNext (i32.const 0))
             (local.set $lineHead (i32.const 0))
-            (global.set $sigPattern (i32.const 0))
+            (global.set $sigPattern (i32.and (global.get $sigPattern) (i32.shr_u (local.get $g) (i32.const 10))))
             (br $next)))
 
         (if (byteset.get "()[]{}" (local.get $c))

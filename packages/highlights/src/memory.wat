@@ -194,7 +194,8 @@
   ;; group I
   (const $mem.moonbitWords 59920)            ;; 352
   (const $mem.promqlWords 60272)             ;; 112
-  (const $mem.laterWordsFree 60384)
+  (const $mem.mojoWords 60384)               ;; 192
+  (const $mem.laterWordsFree 60576)
 
   ;; [62464:65536) language names for Markdown fences.
   (const $mem.languageNames 62464)           ;; 3072

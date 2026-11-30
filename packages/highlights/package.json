@@ -1,6 +1,6 @@
 {
   "name": "@pierre/highlights",
-  "version": "0.5.0",
+  "version": "0.5.0-mojo.2",
   "description": "A fast code highlighter written in WebAssembly Text(Wat), from Pierre",
   "license": "apache-2.0",
   "files": [
@@ -41,7 +41,7 @@
     "wabt": "catalog:"
   },
   "meta": {
-    "highlights.wasm": 332924,
-    "highlights.wasm.gz": 146985
+    "highlights.wasm": 333205,
+    "highlights.wasm.gz": 147186
   }
 }

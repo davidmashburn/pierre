@@ -303,7 +303,7 @@ export function transformWat(
     '$hlProto',
     '$hlPug',
     '$hlPuppet',
-    '$hlPython',
+    '$hlPythonDialect',
     '$hlQml',
     '$hlR',
     '$hlRazor',
