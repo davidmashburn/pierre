@@ -404,7 +404,7 @@ export function transformWat(
     '$hlProto',
     '$hlPug',
     '$hlPuppet',
-    '$hlPython',
+    '$hlPythonImpl',
     '$hlQml',
     '$hlR',
     '$hlRaku',

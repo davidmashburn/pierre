@@ -2,6 +2,7 @@
   (import "../emitter.wat")
   (import "@pierre/wat-tools/lexer-state.wat")
   (memory-region $mem.pythonWords 296)
+  (memory-region $mem.mojoWords 240)
 
   (import "@pierre/wat-tools/common.wat")
 
@@ -271,9 +272,32 @@
       "len" "map" "max" "min" "next" "open" "pow" "print" "repr" "round" "sorted" "sum" "super"
       "zip"))
 
-  ;; Token in the low byte; the high byte primes the next name: 1=def, 2=class.
-  (func $pyWordHl (param $lhs i32) (param $rhs i32) (result i32)
+  ;; Mojo shares Python's scanner. The high byte marks function (1), type (2),
+  ;; or variable (3) declarations; bit 1024 keeps parameter position after an
+  ;; ownership prefix. Older spellings remain useful for existing Mojo code.
+  (keyword-table $mojoWords $mem.mojoWords $mem.mojoWords+240
+    (group $Token.keyword.declaration+256 "fn")
+    (group $Token.keyword.declaration+512 "struct" "trait")
+    (group $Token.keyword.declaration+768 "let")
+    (group $Token.keyword.declaration+1792 "var" "ref")
+    (group $Token.keyword.declaration "alias")
+    (group $Token.keyword "comptime" "raises" "where" "type_of" "origin_of" "conforms_to")
+    (group $Token.keyword+1024 "mut" "imm" "out" "deinit" "owned" "borrowed" "inout")
+    (group $Token.type.builtin
+      "Bool" "Int" "UInt" "Int8" "Int16" "Int32" "Int64" "Int128" "Int256"
+      "UInt8" "UInt16" "UInt32" "UInt64" "UInt128" "UInt256"
+      "Float16" "Float32" "Float64" "BFloat16" "SIMD" "DType" "String"
+      "StringLiteral" "IntLiteral" "FloatLiteral" "NoneType" "List" "Dict"
+      "Tuple" "Set" "Optional" "UnsafePointer" "Self"))
+
+  ;; Token in the low byte; declaration and ownership flags in the high bits.
+  (func $pyWordHl (param $lhs i32) (param $rhs i32) (param $mojo i32) (result i32)
     (local $hl i32)
+    (if (local.get $mojo)
+      (then
+        (local.set $hl (keyword-table.value $mojoWords (local.get $lhs) (local.get $rhs)))
+        (if (i32.ne (local.get $hl) (i32.const -1))
+          (then (return (local.get $hl))))))
     (local.set $hl (keyword-table.value $pyWords (local.get $lhs) (local.get $rhs)))
     (if (i32.eq (local.get $hl) (i32.const -1))
       (then
@@ -329,7 +353,10 @@
     (byteset.get "!%&*+-/<=>@^|~" (local.get $c)))
 
   (func $hlPython
-    (local $afterDecl i32) ;; 1 = def, 2 = class
+    (call $hlPythonImpl (i32.const 0)))
+
+  (func $hlPythonImpl (param $mojo i32)
+    (local $afterDecl i32) ;; 1 = function, 2 = type, 3 = variable
     (local $afterDot i32)
     (local $annotName i32) ;; the previous token can take a `: type` annotation
     ;; open `[`/`{` nesting times 2, plus 1 between `lambda` and the `:` that
@@ -547,7 +574,25 @@
             ;; `obj.print` are attribute accesses
             (if (local.get $afterDot)
               (then (local.set $g (i32.const 0)))
-              (else (local.set $g (call $pyWordHl (local.get $lhs) (global.get $ptr)))))
+              (else (local.set $g (call $pyWordHl (local.get $lhs) (global.get $ptr) (local.get $mojo)))))
+            ;; Non-reserved conventions are keywords only before a parameter;
+            ;; var/ref also introduce bindings outside a signature.
+            (if
+              (i32.and
+                (i32.ne (i32.and (local.get $g) (i32.const 1024)) (i32.const 0))
+                (i32.eqz (i32.and (local.get $g) (i32.const 768))))
+              (then
+                (local.set $q (call $lexSkipSpaceAt (global.get $ptr)))
+                (if
+                  (i32.eqz
+                    (i32.and
+                      (i32.and
+                        (i32.and (call $sigActive) (global.get $sigPattern))
+                        (i32.eqz (global.get $sigObscure)))
+                      (i32.and
+                        (i32.lt_u (local.get $q) (global.get $end))
+                        (call $lexIsIdentStart (i32.load8_u (local.get $q))))))
+                  (then (local.set $g (i32.const 0))))))
             (local.set $hl (i32.and (local.get $g) (i32.const 255)))
             (if (i32.eq (local.get $hl) (enum.get $Token.none))
               (then
@@ -559,11 +604,19 @@
                   (else
                     (if (local.get $afterDecl)
                       (then
-                        (local.set $hl
-                          (select
-                            (enum.get $Token.type.class)
-                            (enum.get $Token.function.definition)
-                            (i32.eq (local.get $afterDecl) (i32.const 2))))
+                        (if (i32.eq (local.get $afterDecl) (i32.const 3))
+                          (then
+                            (local.set $hl
+                              (select
+                                (enum.get $Token.variable.parameter)
+                                (enum.get $Token.variable)
+                                (i32.and (call $sigActive) (global.get $sigPattern)))))
+                          (else
+                            (local.set $hl
+                              (select
+                                (enum.get $Token.type.class)
+                                (enum.get $Token.function.definition)
+                                (i32.eq (local.get $afterDecl) (i32.const 2))))))
                         ;; a `def` name arms the parameter machine for its `(`
                         (if (i32.eq (local.get $afterDecl) (i32.const 1))
                           (then
@@ -627,7 +680,9 @@
                   (i32.eq (local.get $hl) (enum.get $Token.variable.parameter))
                   (i32.or
                     (local.get $lineHead)
-                    (i32.and (local.get $afterDot) (local.get $annotName))))))
+                    (i32.or
+                      (i32.eq (local.get $afterDecl) (i32.const 3))
+                      (i32.and (local.get $afterDot) (local.get $annotName)))))))
             (if
               (i32.and
                 (i32.eq (i32.sub (global.get $ptr) (local.get $lhs)) (i32.const 6))
@@ -635,11 +690,11 @@
                   (i64.and (i64.load (local.get $lhs)) (i64.const 0x0000ffffffffffff))
                   (i64.const "lambda")))
               (then (local.set $brackDepth (i32.or (local.get $brackDepth) (i32.const 1)))))
-            (local.set $afterDecl (i32.shr_u (local.get $g) (i32.const 8)))
+            (local.set $afterDecl (i32.and (i32.shr_u (local.get $g) (i32.const 8)) (i32.const 3)))
             (local.set $afterDot (i32.const 0))
             (local.set $typeNext (i32.const 0))
             (local.set $lineHead (i32.const 0))
-            (global.set $sigPattern (i32.const 0))
+            (global.set $sigPattern (i32.ne (i32.and (local.get $g) (i32.const 1024)) (i32.const 0)))
             (br $next)))
 
         (if (byteset.get "()[]{}" (local.get $c))

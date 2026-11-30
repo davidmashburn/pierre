@@ -111,6 +111,7 @@
   (import "./langs/pug.wat")
   (import "./langs/puppet.wat")
   (import "./langs/python.wat")
+  (import "./langs/mojo.wat")
   (import "./langs/qml.wat")
   (import "./langs/r.wat")
   (import "./langs/razor.wat")
@@ -286,6 +287,7 @@
     (language "matlab" $hlMatlab "octave")
     (language "mdx" $hlMdx)
     (language "mermaid" $hlMermaid "mmd")
+    (language "mojo" $hlMojo)
     (language "moonbit" $hlMoonbit "mbt" "mbti")
     (language "move" $hlMove)
     (language "nginx" $hlNginx "bird" "bird2")
@@ -312,7 +314,7 @@
     (language "proto" $hlProto "protobuf")
     (language "pug" $hlPug "jade")
     (language "puppet" $hlPuppet)
-    (language "python" $hlPython "mojo" "py" "vy" "vyper")
+    (language "python" $hlPython "py" "vy" "vyper")
     (language "qml" $hlQml)
     (language "r" $hlR "rscript")
     (language "raku" $hlRaku "perl6")
@@ -582,7 +584,10 @@
     ;; an open start-tag (kinds 9-13) or embedded region
     (if (global.get $streamRegionKind)
       (then (return (call $streamResumeAnyRegion))))
-    (if (i32.eq (local.get $lang) (enum.get $Language.python))
+    (if
+      (i32.or
+        (i32.eq (local.get $lang) (enum.get $Language.python))
+        (i32.eq (local.get $lang) (enum.get $Language.mojo)))
       (then (return (call $pyStreamResume))))
     (if (i32.eq (local.get $lang) (enum.get $Language.php))
       (then (return (call $phpStreamResume))))
