@@ -5869,6 +5869,7 @@ export const samples: Record<string, LangSample> = {
   mojo: {
     code: lines(
       '# A mutable value',
+      '@value',
       'struct Counter:',
       '    var value: Int',
       '    fn inc(mut self):',

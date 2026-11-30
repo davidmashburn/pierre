@@ -193,7 +193,9 @@ export function loadSplitLang(name: Lang): TestSplitHl {
             ? 'csv'
             : name === 'sparql' || name === 'turtle'
               ? 'rdf'
-              : name;
+              : name === 'mojo'
+                ? 'python'
+                : name;
   const { highlighter, setSplit } = compileSplitLexer(name, file, entry);
   return (input, splitBytes) => {
     setSplit(splitBytes);
